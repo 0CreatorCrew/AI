@@ -1,4 +1,4 @@
-# 의약품 제조 CAPA 근거 검색·검토
+# 고형제 수율 일탈 분석·관리 AI 서비스
 
 ![python](https://img.shields.io/badge/python-3.12-blue)
 ![langchain](https://img.shields.io/badge/LangChain-OpenAI-1C3C3C)
