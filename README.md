@@ -14,7 +14,6 @@
 
 | 저장소 | 맡은 일 |
 |---|---|
-| [Pharma-Manufacturing](https://github.com/thisischeese/Pharma-Manufacturing) | 수율 데이터 탐색(EDA)과 RCA 노트북 |
 | **AI (이 저장소)** | **근거 문서 적재, CAPA 검토 노트북** |
 | [BE](https://github.com/0CreatorCrew/BE) | 일탈·RCA·CAPA 업무 API와 에이전트. 적재한 문서를 검색 |
 | [FE](https://github.com/0CreatorCrew/FE) | 수율 대시보드와 보고서 검토 화면 |
