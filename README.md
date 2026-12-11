@@ -4,11 +4,11 @@
 ![langchain](https://img.shields.io/badge/LangChain-OpenAI-1C3C3C)
 ![qdrant](https://img.shields.io/badge/Qdrant-dense-DC244C)
 
-수율 일탈의 근본원인 분석(RCA) 결과를 받아 KGMP·SOP 원문을 근거로 시정조치(CA)·예방조치(PA) 초안을 만들고 사람이 승인하는 RAG입니다.
+수율 일탈의 근본원인 분석(RCA) 결과를 받아 KGMP·SOP 원문을 근거로 시정조치(CA)·예방조치(PA) 초안을 만들고, 사람이 승인하는 RAG입니다.
 
 ## 배경
 
-의약품 제조에서 수율 일탈이 생기면 원인을 조사해 시정조치와 예방조치를 세우고 그 효과까지 확인해야 합니다. 조치마다 근거가 필요한데, 약 400쪽의 고시와 사내 SOP에서 관련 조항을 직접 찾아 대조하려면 시간이 오래 걸립니다. 그렇다고 문장 생성만 AI에 맡기면 원문에 없는 내용이 조치로 들어갈 수 있습니다. 그래서 AI는 원문을 찾아 초안을 쓰고 근거 없는 조치는 보류합니다. 최종 판단은 사람이 합니다.
+의약품 제조에서 수율 일탈이 생기면 원인을 조사하고, 시정조치와 예방조치를 세우고, 그 효과를 확인해야 합니다. 조치마다 근거가 필요하지만, 약 400쪽의 고시와 사내 SOP에서 관련 조항을 직접 찾아 대조하는 데는 시간이 걸립니다. 문장 생성만 AI에 맡기면 원문에 없는 내용이 조치로 들어갈 수 있어서, AI는 원문을 찾아 초안을 쓰고 근거가 없는 조치는 보류하며, 최종 판단은 사람이 합니다.
 
 ### 전체 프로젝트에서의 위치
 
@@ -20,7 +20,7 @@
 
 ## Overview
 
-RCA에서 채택한 원인마다 문서를 검색해 CA·PA 초안을 만들고 인용과 근거를 검증한 뒤 사람이 두 단계에 걸쳐 승인합니다. 근거가 부족한 조치는 보류합니다.
+RCA에서 채택한 원인마다 문서를 검색해 CA·PA 초안을 만들고, 인용과 근거를 검증한 뒤 사람이 두 단계에 걸쳐 승인합니다. 근거가 부족한 조치는 보류합니다.
 
 | 용어 | 뜻 |
 |---|---|
@@ -36,7 +36,7 @@ RCA에서 채택한 원인마다 문서를 검색해 CA·PA 초안을 만들고 
 - 인용 검증: 검색 결과에 없는 구절을 인용하면 오류로 처리합니다. 병합 셀이나 쪽 경계 때문에 원문 확인이 필요한 구절은 인용에서 제외합니다.
 - 근거 검증: 모델이 조치의 대상·행위·조건·주기를 인용 원문과 다시 대조합니다. 뒷받침되지 않으면 `제안 보류`로 표시합니다.
 - 2단계 승인: CA·PA 초안과 유효성 평가 예시를 따로 승인합니다. 반려하면 해당 단계만 다시 생성합니다.
-- 한 번에 적재: `upload_rag.py` 한 줄로 `data/` 아래 모든 PDF 폴더를 Qdrant에 올립니다. 올린 문서는 다음 검색부터 근거로 씁니다.
+- 폴더 단위 적재: PDF 폴더를 Qdrant에 올리면 다음 검색부터 근거로 사용합니다.
 
 ## RCA 예시: 제품 17 · 배치 370
 
@@ -136,7 +136,7 @@ flowchart TD
 │   ├── build_kordoc_corpus.py    # KGMP PDF → 검색 자료
 │   ├── capa_passages.py          # 본문·표를 인용 단위로 변환
 │   ├── capa_sources.py           # 임베딩·Qdrant 색인·검색
-│   ├── upload_rag.py             # data/ 전체(또는 폴더 하나) Qdrant 적재
+│   ├── upload_rag.py             # 폴더 단위 적재
 │   └── test_*.py                 # 테스트
 ├── .env.example
 ├── pyproject.toml
@@ -152,8 +152,7 @@ flowchart TD
 | 도구 | 용도 |
 |---|---|
 | [uv](https://docs.astral.sh/uv/) | Python 3.12 환경과 의존성 관리 |
-| 인터넷 (huggingface.co) | 처음 적재할 때 임베딩 모델 `intfloat/multilingual-e5-small`을 자동으로 내려받아 `.cache/huggingface`에 둡니다. 공개 모델이라 계정·토큰은 필요 없습니다. 한 번 받으면 그다음부터는 오프라인으로 동작합니다 |
-| Node.js 20 이상, npm | KGMP PDF 파서 kordoc(npm 패키지) 실행. 적재 명령이 처음 실행될 때와 KGMP 원문이 바뀔 때 씁니다 |
+| Node.js 20 이상, npm | KGMP PDF 파서 kordoc(npm 패키지) 실행. SOP만 다룬다면 필요 없습니다 |
 
 ```bash
 uv sync --locked --python 3.12
@@ -174,60 +173,33 @@ cp .env.example .env
 
 ### 1. 문서 적재
 
-`.env`에 `QDRANT_URL`·`QDRANT_API_KEY`를 넣었다면 아래 한 줄로 `data/` 아래 모든 문서가 Qdrant에 올라갑니다.
-
-```bash
-uv run --locked python scripts/upload_rag.py
-```
-
-```
-[data/KGMP]
-CAPA 검색 자료 생성 · PDF 398쪽 · 구절 6815개 · .cache/capa-kordoc-v5.json
-capa_kgmp → capa_kgmp_436b…
-[data/SOP]
-capa_sop → capa_sop_3efa… · 구절 17개 · 문서 ['SOP-TBL-YLD-001_v0.9.pdf']
-```
-
-| 폴더 | 처리 | 별칭 | [BE](https://github.com/0CreatorCrew/BE) 검색 함수 |
-|---|---|---|---|
-| `data/KGMP` | kordoc으로 파싱 (Node.js 필요). 검색 자료가 없거나 PDF가 바뀌었을 때만 다시 만듭니다 | `capa_kgmp` | `search_kgmp` |
-| `data/SOP` | 한국어 문서. 절 제목 기준으로 분할 | `capa_sop` | `search_sop` |
-| `data/reason` | 수율 일탈 원인 논문(영어). 약 120단어씩 분할, 참고문헌 제외 | `capa_reason` | `search_reason` |
-| `data/<새 폴더>` | 위와 같은 규칙(한국어 절 단위 / 그 밖은 문장 묶음) | `capa_<새 폴더>` | 없음. 노트북 검색에만 포함 |
-
-- PDF가 없는 폴더는 건너뜁니다. 내용이 그대로인 폴더는 다시 올리지 않으므로 여러 번 실행해도 됩니다.
-- 폴더마다 새 컬렉션 `capa_<폴더>_<내용 해시>`를 만들고 구절 수를 검증한 뒤 별칭을 옮깁니다. 그다음 같은 폴더의 이전 컬렉션을 지웁니다.
-- 적재 후 노트북은 다음 검색부터, BE는 다음 요청부터 새 문서를 씁니다. BE 재시작은 필요 없습니다.
-
 > [!WARNING]
-> `QDRANT_URL`이 BE와 같은 Qdrant를 가리키면 적재 즉시 BE의 검색 결과가 바뀝니다. 같은 폴더의 이전 컬렉션은 지워지며 **복구되지 않습니다.** 실험·개발 중에는 BE와 다른 Qdrant(로컬 Docker 등)를 쓰세요. 운영 Qdrant에 다시 적재한다면 먼저 스냅샷을 만들어 두세요.
+> `QDRANT_URL`이 BE와 같은 Qdrant를 가리키면, 아래 작업이 BE의 검색 결과를 바로 바꿉니다.
+>
+> | 작업 | Qdrant에 일어나는 일 |
+> |---|---|
+> | `upload_rag.py data/<폴더>` | `capa_<폴더>` 컬렉션을 새로 만들고, **같은 폴더의 이전 컬렉션을 삭제**합니다 |
+> | 노트북의 첫 검색 | KGMP 검색 자료를 올리고 `capa_kgmp` 별칭을 갱신합니다 |
+> | `--dry-run` | 아무것도 바꾸지 않습니다 |
+>
+> 실험·개발 중에는 `QDRANT_URL`을 BE와 다른 Qdrant(로컬 Docker 등)로 지정하세요. 삭제된 컬렉션은 복구되지 않으니, 운영 Qdrant에 다시 적재하기 전에 스냅샷을 만들어 두세요.
 
-#### 처음 연결할 때
-
-적재 전에 접속과 쓰기 권한을 확인합니다. 임시 컬렉션 `capa_write_probe`를 만들었다가 바로 지우고 현재 `capa_*` 별칭과 구절 수도 보여 줍니다.
+KGMP 검색 자료는 최초 1회, 그리고 원문이 바뀔 때마다 만듭니다. 이 명령은 로컬 파일만 만들고, Qdrant에는 노트북의 첫 검색 때 올라갑니다.
 
 ```bash
-uv run --locked python scripts/upload_rag.py --check
+uv run --script scripts/build_kordoc_corpus.py
 ```
 
-| 출력 | 뜻 |
-|---|---|
-| `쓰기 권한 확인 · 적재할 수 있습니다.` | 적재 준비 완료 |
-| `쓰기 권한 확인 실패` | 읽기 전용 키입니다. Qdrant Cloud의 클러스터 **API Keys**에서 읽기 전용이 아닌 키를 만들어 `QDRANT_API_KEY`에 넣으세요 |
-| `프로젝트 .env에 QDRANT_URL과 QDRANT_API_KEY를 설정하세요.` | `.env` 값이 비어 있습니다. `QDRANT_URL`은 클러스터 주소입니다 (예: `https://<클러스터>.cloud.qdrant.io`, 포트를 생략하면 6333) |
+> 이 스크립트는 의존성을 파일 안에 선언하므로(PEP 723) 프로젝트 환경과 따로 실행됩니다. 하드링크 경고가 나오면 `--link-mode copy`를 붙이세요.
 
-#### 새 문서 추가
+SOP는 구절을 먼저 확인한 뒤 적재합니다.
 
-1. PDF를 위 표의 폴더(또는 새 폴더)에 넣습니다. 스캔본(이미지 PDF)은 텍스트가 없어 적재가 중단되니 OCR한 PDF를 넣으세요. `passages`는 예약된 이름이라 폴더 이름으로 쓸 수 없습니다.
-2. 구절이 제대로 잘렸는지 봅니다. Qdrant는 바뀌지 않습니다.
+```bash
+uv run --locked python scripts/upload_rag.py data/SOP --dry-run   # 구절만 확인 (Qdrant 변경 없음)
+uv run --locked python scripts/upload_rag.py data/SOP             # 적재
+```
 
-   ```bash
-   uv run --locked python scripts/upload_rag.py data/reason --dry-run
-   ```
-
-3. 전체 적재 명령을 다시 실행합니다. 바뀐 폴더만 새로 올라갑니다. 폴더 하나만 올리려면 `upload_rag.py data/reason`처럼 폴더를 지정합니다.
-
-`data/<새 폴더>`를 BE에서도 검색하려면 BE에 별칭 설정(`QDRANT_COLLECTION_*`)과 검색 함수를 추가해야 합니다.
+다른 문서는 `data/<폴더>`에 PDF를 넣고 같은 방법으로 적재합니다. 별칭은 `capa_<폴더>`가 되고 노트북 검색에 자동으로 포함됩니다.
 
 ### 2. CAPA 검토
 
@@ -258,7 +230,7 @@ rca = {
 
 ### 3. LangSmith 추적 (선택)
 
-추적은 기본으로 꺼져 있습니다. 켜더라도 입력·출력 본문은 숨깁니다.
+추적은 기본으로 꺼져 있고, 켜도 입력·출력 본문은 숨깁니다.
 
 1. LangSmith의 **Connect an existing agent**에서 `.env`의 `LANGSMITH_AGENT_ID`와 같은 ID로 에이전트를 등록합니다.
 2. `.env`에 `LANGSMITH_API_KEY`를 넣고 `LANGSMITH_TRACING=true`로 바꿉니다. 필요하면 `LANGSMITH_WORKSPACE_ID`와 `LANGSMITH_ENDPOINT`도 지정합니다.
